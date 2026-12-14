@@ -137,3 +137,11 @@ export const TOOLS: Tool[] = [
         note: removed.length ? `제거된 페이지: ${removed.join(', ')}` : '빈 페이지가 없어 그대로 저장했습니다.' }];
     } },
 ];
+
+/** Home-screen sections. Every tool id must appear exactly once (checked in tools.test.ts). */
+export const GROUPS: { title: string; ids: string[] }[] = [
+  { title: '페이지 편집', ids: ['merge', 'split', 'extract', 'delete', 'reorder', 'duplicate', 'blank', 'rotate', 'crop', 'nup', 'blanks'] },
+  { title: '변환 · 최적화', ids: ['images', 'compress'] },
+  { title: '보호 · 개인정보', ids: ['share', 'privacy', 'scrub', 'encrypt', 'metadata'] },
+  { title: '꾸미기 · 서명 · 양식', ids: ['signdraw', 'sign', 'text', 'highlight', 'watermark', 'pagenum', 'fill', 'flatten'] },
+];

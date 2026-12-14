@@ -7,7 +7,8 @@ import { getPageSizes, isLatin, signatureAspect, type ImageInput, type Stroke } 
 import type { Tool } from '../tools';
 import PlacementCanvas, { type Placement } from '../components/PlacementCanvas';
 import SignaturePad from '../components/SignaturePad';
-import { colors } from '../theme';
+import { Button } from '../components/ui';
+import { colors, radius, shadow } from '../theme';
 
 export default function ToolScreen({ tool, onBack }: { tool: Tool; onBack: () => void }) {
   const [files, setFiles] = useState<PickedPdf[]>([]);
@@ -75,19 +76,15 @@ export default function ToolScreen({ tool, onBack }: { tool: Tool; onBack: () =>
 
   return (
     <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled" scrollEnabled={!dragging}>
-      <Pressable onPress={onBack}><Text style={s.back}>‹ 도구</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="도구 목록으로" onPress={onBack} hitSlop={10}><Text style={s.back}>‹ 처음으로</Text></Pressable>
       <Text style={s.title}>{tool.icon} {tool.title}</Text>
       <Text style={s.desc}>{tool.desc}</Text>
 
       {hasPdf && (
-        <Pressable style={s.pick} onPress={() => pick('pdf')}>
-          <Text style={s.pickText}>{tool.source === 'pdfs' ? 'PDF 여러 개 선택' : 'PDF 선택'}</Text>
-        </Pressable>
+        <Button big variant="secondary" label={tool.source === 'pdfs' ? '📄  PDF 여러 개 선택' : '📄  PDF 선택'} onPress={() => pick('pdf')} />
       )}
       {hasImg && (
-        <Pressable style={s.pick} onPress={() => pick('img')}>
-          <Text style={s.pickText}>{tool.source === 'pdf+image' ? '서명 이미지 선택' : '이미지 선택'}</Text>
-        </Pressable>
+        <Button big variant="secondary" label={tool.source === 'pdf+image' ? '🖼  서명 이미지 선택' : '🖼  이미지 선택'} onPress={() => pick('img')} />
       )}
       {files.map((f) => <Text key={f.name} style={s.item}>📄 {f.name} · {formatSize(f.bytes.length)}</Text>)}
       {images.length > 0 && <Text style={s.item}>🖼️ 이미지 {images.length}장 선택됨</Text>}
@@ -105,12 +102,12 @@ export default function ToolScreen({ tool, onBack }: { tool: Tool; onBack: () =>
 
       {tool.place && files.length > 0 && (!tool.pad || strokes.length > 0) && (
         <PlacementCanvas pageAspect={pageAspect} value={place} onChange={setPlace} lockAspect={lockAspect} label={placeLabel} onGesture={setDragging}
-          tint={tool.place.kind === 'rect' ? '#d4a800' : colors.red} />
+          tint={tool.place.kind === 'rect' ? '#d4a800' : colors.accent} />
       )}
 
-      <Pressable style={[s.run, (!ready || busy) && s.disabled]} disabled={!ready || busy} onPress={run}>
-        {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.runText}>{tool.report ? '검사' : '실행'}</Text>}
-      </Pressable>
+      {busy
+        ? <View style={s.busy}><ActivityIndicator color="#fff" /></View>
+        : <Button big label={tool.report ? '검사하기' : '실행하기'} disabled={!ready} onPress={run} style={{ marginTop: 8 }} />}
 
       {!!report && <View style={s.result}><Text style={s.resName}>{report}</Text></View>}
 
@@ -122,8 +119,8 @@ export default function ToolScreen({ tool, onBack }: { tool: Tool; onBack: () =>
             <Text style={s.sub}>{formatSize(inSize)} → {formatSize(r.size)} ({Math.round((1 - r.size / inSize) * 100)}% 감소)</Text>
           )}
           <View style={s.row}>
-            <Pressable style={s.small} onPress={() => previewFile(r.file).catch(() => {})}><Text style={s.smallText}>미리보기</Text></Pressable>
-            <Pressable style={s.small} onPress={() => shareFile(r.file)}><Text style={s.smallText}>저장 / 공유</Text></Pressable>
+            <Button small variant="secondary" label="미리보기" onPress={() => previewFile(r.file).catch(() => {})} />
+            <Button small label="저장 / 공유" onPress={() => shareFile(r.file)} />
           </View>
         </View>
       ))}
@@ -132,22 +129,16 @@ export default function ToolScreen({ tool, onBack }: { tool: Tool; onBack: () =>
 }
 
 const s = StyleSheet.create({
-  wrap: { padding: 20, gap: 12 },
-  back: { color: colors.red, fontSize: 17 },
-  title: { fontSize: 26, fontWeight: '700', color: colors.text },
-  desc: { color: colors.sub, marginBottom: 4 },
-  pick: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.red, borderRadius: 14, padding: 22, alignItems: 'center' },
-  pickText: { color: colors.red, fontWeight: '600', fontSize: 16 },
-  item: { color: colors.text },
-  label: { color: colors.sub, marginBottom: 6, marginTop: 4 },
-  input: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12, fontSize: 16, color: colors.text },
-  run: { backgroundColor: colors.red, borderRadius: 12, padding: 16, alignItems: 'center', marginTop: 8 },
-  disabled: { opacity: 0.4 },
-  runText: { color: '#fff', fontWeight: '700', fontSize: 17 },
-  result: { backgroundColor: colors.card, borderRadius: 12, padding: 14, gap: 8 },
-  resName: { color: colors.text, fontWeight: '600' },
-  sub: { color: colors.sub },
+  wrap: { padding: 20, gap: 12, paddingBottom: 36 },
+  back: { color: colors.accentPress, fontSize: 17, fontWeight: '700' },
+  title: { fontSize: 26, fontWeight: '800', color: colors.text, letterSpacing: -0.3 },
+  desc: { color: colors.sub, marginBottom: 4, fontSize: 15 },
+  item: { color: colors.text, fontSize: 14 },
+  label: { color: colors.sub, marginBottom: 6, marginTop: 4, fontSize: 14, fontWeight: '700' },
+  input: { borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md, padding: 14, fontSize: 16, color: colors.text, backgroundColor: colors.surface },
+  busy: { marginTop: 8, minHeight: 58, borderRadius: radius.md + 2, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  result: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 16, gap: 10, borderWidth: 1, borderColor: colors.border, ...shadow },
+  resName: { color: colors.text, fontWeight: '700', lineHeight: 22 },
+  sub: { color: colors.sub, fontSize: 14 },
   row: { flexDirection: 'row', gap: 10 },
-  small: { borderWidth: 1, borderColor: colors.red, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 14 },
-  smallText: { color: colors.red, fontWeight: '600' },
 });

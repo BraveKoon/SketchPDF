@@ -30,6 +30,13 @@ Adobe Acrobat 모바일의 무료 대체를 목표로 하는 **iOS용 PDF 도구
 | 🧹 빈 페이지 제거 | 병합·양면 스캔 후 남은 완전한 빈 페이지 삭제 |
 | 광고·로그인·구독 없음, 오프라인 | 모든 처리는 기기 안에서 수행 |
 
+## Sketch 시리즈 디자인
+SketchScan·SketchPhoto와 같은 패밀리 룩을 씁니다.
+- `src/theme.ts` — 시리즈 공통 토큰 (배경 `#F4F1EA`, 카드 `#FFFFFF`, 포인트 `#D97757`). **두 앱의 `mobile/src/theme.ts`와 동일하게 유지**하세요.
+- `src/components/ui.tsx` — `Button`(primary/secondary/ghost/danger, big/small) · `Chip` · `Segmented` · `LogoMark`
+- 홈 화면: 히어로 → 장점 알약 → 기능 카드 → "모든 기능이 무료예요"
+- 아이콘/스플래시: 주황 그라데이션 + 흰 페이지 + 윤곽 있는 알약 라벨 (`assets/icon.png`, `assets/splash-icon.png`)
+
 ## 개발
 ```bash
 npm install

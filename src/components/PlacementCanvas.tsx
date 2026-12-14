@@ -1,6 +1,7 @@
 import React, { useMemo, useRef } from 'react';
-import { Dimensions, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors } from '../theme';
+import { Dimensions, PanResponder, StyleSheet, Text, View } from 'react-native';
+import { Button } from '../components/ui';
+import { colors, shadow } from '../theme';
 
 export interface Placement { x: number; y: number; w: number; h: number } // percent of page, origin top-left
 
@@ -22,7 +23,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
  * A page-shaped canvas with a draggable box. It shows the page's proportions, not its content
  * (no PDF renderer is bundled), so use the grid as a guide: top-left is (0,0).
  */
-export default function PlacementCanvas({ pageAspect, value, onChange, lockAspect, label, tint = colors.red, onGesture }: Props) {
+export default function PlacementCanvas({ pageAspect, value, onChange, lockAspect, label, tint = colors.accent, onGesture }: Props) {
   const cw = Dimensions.get('window').width - 40;
   const ch = Math.min(cw / pageAspect, 460);
   const cwFit = ch * pageAspect;
@@ -74,9 +75,9 @@ export default function PlacementCanvas({ pageAspect, value, onChange, lockAspec
         </View>
       </View>
       <View style={s.row}>
-        <Pressable style={s.btn} onPress={() => resize(1 / 1.15)}><Text style={s.btnText}>－ 작게</Text></Pressable>
+        <Button small variant="secondary" label="－ 작게" onPress={() => resize(1 / 1.15)} />
         <Text style={s.pos}>x {value.x.toFixed(0)}% · y {value.y.toFixed(0)}% · 너비 {value.w.toFixed(0)}%</Text>
-        <Pressable style={s.btn} onPress={() => resize(1.15)}><Text style={s.btnText}>＋ 크게</Text></Pressable>
+        <Button small variant="secondary" label="＋ 크게" onPress={() => resize(1.15)} />
       </View>
       <Text style={s.note}>박스를 끌어 위치를 정하세요. 페이지 비율만 보여 주며 내용은 표시되지 않습니다.</Text>
     </View>
@@ -84,14 +85,12 @@ export default function PlacementCanvas({ pageAspect, value, onChange, lockAspec
 }
 
 const s = StyleSheet.create({
-  page: { backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 6, elevation: 2 },
+  page: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 4, ...shadow },
   gridV: { position: 'absolute', top: 0, bottom: 0, width: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   gridH: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   box: { position: 'absolute', borderWidth: 2, borderRadius: 4, overflow: 'hidden', justifyContent: 'center' },
   boxLabel: { fontSize: 11, fontWeight: '600', textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  btn: { borderWidth: 1, borderColor: colors.red, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 12 },
-  btnText: { color: colors.red, fontWeight: '600' },
   pos: { color: colors.sub, fontSize: 12 },
   note: { color: colors.sub, fontSize: 12, textAlign: 'center' },
 });

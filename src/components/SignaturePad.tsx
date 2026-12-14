@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import type { Stroke } from '../pdf/ops';
-import { colors } from '../theme';
+import { colors, radius } from '../theme';
 
 /** Points are stored as px / padWidth (both axes) so the shape keeps its proportions. */
 export default function SignaturePad({ onChange, onGesture }: { onChange: (strokes: Stroke[]) => void; onGesture?: (active: boolean) => void }) {
@@ -56,8 +56,8 @@ export default function SignaturePad({ onChange, onGesture }: { onChange: (strok
 }
 
 const s = StyleSheet.create({
-  pad: { height: 160, borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: '#fff', justifyContent: 'center' },
+  pad: { height: 160, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, justifyContent: 'center' },
   hint: { textAlign: 'center', color: colors.sub },
   row: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
-  link: { color: colors.red, fontWeight: '600' },
+  link: { color: colors.accentPress, fontWeight: '700' },
 });

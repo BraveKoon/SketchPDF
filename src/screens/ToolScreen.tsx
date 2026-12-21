@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { File } from 'expo-file-system';
-import { formatSize, pickImages, pickPdfs, previewFile, saveToCache, shareFile, type PickedPdf } from '../files';
+import { formatSize, pickImages, pickPdfs, previewFile, shareFile, type PickedPdf } from '../files';
+import { persistOutput } from '../recent';
 import { ensureCjkFont } from '../font';
 import { getPageSizes, isLatin, signatureAspect, type ImageInput, type Stroke } from '../pdf/ops';
 import type { Tool } from '../tools';
@@ -10,7 +11,7 @@ import SignaturePad from '../components/SignaturePad';
 import { Button } from '../components/ui';
 import { colors, radius, shadow } from '../theme';
 
-export default function ToolScreen({ tool, onBack }: { tool: Tool; onBack: () => void }) {
+export default function ToolScreen({ tool, onBack, onSaved }: { tool: Tool; onBack: () => void; onSaved?: () => void }) {
   const [files, setFiles] = useState<PickedPdf[]>([]);
   const [images, setImages] = useState<ImageInput[]>([]);
   const [vals, setVals] = useState<string[]>([]);
@@ -65,7 +66,8 @@ export default function ToolScreen({ tool, onBack }: { tool: Tool; onBack: () =>
       if (tool.report) { setReport(await tool.report(files)); setResults([]); return; }
       setReport('');
       const outs = await tool.run(files, inputs.map((_, i) => val(i)), { images, place, strokes });
-      setResults(outs.map((o) => ({ file: saveToCache(o.name, o.bytes), size: o.bytes.length, note: o.note })));
+      setResults(await Promise.all(outs.map(async (o) => ({ file: await persistOutput(o.name, o.bytes), size: o.bytes.length, note: o.note }))));
+      onSaved?.();
     } catch (e) {
       Alert.alert('처리 실패', e instanceof Error ? e.message : '알 수 없는 오류 (암호화된 PDF는 지원하지 않습니다)');
     } finally { setBusy(false); }
@@ -76,7 +78,7 @@ export default function ToolScreen({ tool, onBack }: { tool: Tool; onBack: () =>
 
   return (
     <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled" scrollEnabled={!dragging}>
-      <Pressable accessibilityRole="button" accessibilityLabel="도구 목록으로" onPress={onBack} hitSlop={10}><Text style={s.back}>‹ 처음으로</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="도구 목록으로" onPress={onBack} hitSlop={10}><Text style={s.back}>‹ 뒤로</Text></Pressable>
       <Text style={s.title}>{tool.icon} {tool.title}</Text>
       <Text style={s.desc}>{tool.desc}</Text>
 

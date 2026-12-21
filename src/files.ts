@@ -17,6 +17,12 @@ export async function pickPdfs(multiple: boolean): Promise<PickedPdf[]> {
   })));
 }
 
+/** Picks one PDF and returns the cached copy (for viewing only). */
+export async function pickPdfUri(): Promise<File | null> {
+  const res = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
+  return res.canceled ? null : new File(res.assets[0].uri);
+}
+
 export async function pickImages(): Promise<ImageInput[]> {
   const res = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'], allowsMultipleSelection: true, quality: 1,

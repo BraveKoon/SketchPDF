@@ -1,3 +1,4 @@
+import type { File } from 'expo-file-system';
 import * as ops from './pdf/ops';
 import type { Bytes, Stroke } from './pdf/ops';
 import type { Placement } from './components/PlacementCanvas';
@@ -5,7 +6,9 @@ import type { Placement } from './components/PlacementCanvas';
 export type ToolId = string;
 
 export interface ToolInput { label: string; placeholder: string; secure?: boolean; optional?: boolean }
-export interface RunCtx { images?: ops.ImageInput[]; place?: Placement; strokes?: Stroke[] }
+export interface RunCtx { images?: ops.ImageInput[]; place?: Placement; strokes?: Stroke[];
+  /** native page renderer (zero-based pages), passed in so that this file stays testable */
+  toImages?(pdf: Bytes, pages: number[]): Promise<File[]> }
 export interface PlaceSpec {
   kind: 'text' | 'rect' | 'image' | 'signature';
   /** index of the text input that holds the page number */
@@ -13,6 +16,8 @@ export interface PlaceSpec {
   defaults: Placement;
 }
 export interface Output { name: string; bytes: Bytes; note?: string }
+/** Images of one document; kept and shared together. */
+export interface ImageSet { name: string; images: { name: string; file: File }[] }
 export interface Tool {
   id: ToolId; icon: string; title: string; desc: string;
   source: 'pdfs' | 'pdf' | 'images' | 'pdf+image';
@@ -25,7 +30,7 @@ export interface Tool {
   place?: PlaceSpec;
   /** hand-drawn signature pad */
   pad?: boolean;
-  run(files: { name: string; bytes: Bytes }[], v: string[], ctx: RunCtx): Promise<Output[]>;
+  run(files: { name: string; bytes: Bytes }[], v: string[], ctx: RunCtx): Promise<Output[] | ImageSet>;
 }
 
 const base = (n: string) => n.replace(/\.pdf$/i, '');
@@ -52,6 +57,18 @@ export const TOOLS: Tool[] = [
     run: async (f, [t]) => [{ name: `${base(f[0].name)}_extract.pdf`, bytes: await ops.extractPages(f[0].bytes, t) }] },
   { id: 'images', icon: '🖼️', title: '이미지 → PDF', desc: '사진을 PDF로 변환합니다', source: 'images',
     run: async (_f, _v, c) => [{ name: 'images.pdf', bytes: await ops.imagesToPdf(c.images ?? []) }] },
+  { id: 'toimages', icon: '🏞️', title: 'PDF → 이미지', desc: '페이지를 JPG 사진으로 저장합니다', source: 'pdf',
+    inputs: [{ label: '페이지', placeholder: '비우면 전체, 예: 1-3', optional: true }],
+    run: async (f, [r], c) => {
+      const total = await ops.getPageCount(f[0].bytes);
+      const pages = r.trim() ? [...new Set(ops.parsePageRanges(r, total))] : Array.from({ length: total }, (_, i) => i);
+      const files = await c.toImages!(f[0].bytes, pages);
+      return { name: `${base(f[0].name)} (이미지 ${files.length}장)`,
+        images: files.map((file, i) => ({ file, name: `${base(f[0].name)}_${pages[i] + 1}.jpg` })) };
+    } },
+  { id: 'hwp', icon: '📘', title: 'HWP → PDF', desc: '한글 문서(HWP·HWPX)를 PDF로 바꿉니다', source: 'pdf',
+    // Picking a file already converts it; see toPdf() in files.ts.
+    run: async (f) => [{ name: `${base(f[0].name)}.pdf`, bytes: f[0].bytes }] },
 
   { id: 'reorder', icon: '↕️', title: '페이지 순서 변경', desc: '새 순서를 지정합니다 (예: 3,1,2)', source: 'pdf',
     inputs: [{ label: '새 순서 (모든 페이지)', placeholder: '3,1,2' }],
@@ -141,7 +158,7 @@ export const TOOLS: Tool[] = [
 /** Home-screen sections. Every tool id must appear exactly once (checked in tools.test.ts). */
 export const GROUPS: { title: string; ids: string[] }[] = [
   { title: '페이지 편집', ids: ['merge', 'split', 'extract', 'delete', 'reorder', 'duplicate', 'blank', 'rotate', 'crop', 'nup', 'blanks'] },
-  { title: '변환 · 최적화', ids: ['images', 'compress'] },
+  { title: '변환 · 최적화', ids: ['hwp', 'images', 'toimages', 'compress'] },
   { title: '보호 · 개인정보', ids: ['share', 'privacy', 'scrub', 'encrypt', 'metadata'] },
   { title: '꾸미기 · 서명 · 양식', ids: ['signdraw', 'sign', 'text', 'highlight', 'watermark', 'pagenum', 'fill', 'flatten'] },
 ];

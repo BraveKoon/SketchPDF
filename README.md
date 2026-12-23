@@ -12,6 +12,9 @@ Adobe Acrobat 모바일의 무료 대체를 목표로 하는 **iOS용 PDF 도구
 | PDF 암호화 | 비밀번호로 열람 보호 (AES, `pdf-lib-plus-encrypt`) |
 | 페이지 회전 / 삭제 / 추출 | 페이지 범위 지정 |
 | 이미지 → PDF | 사진 라이브러리에서 선택 |
+| PDF → 이미지 | 페이지를 200dpi JPG로 저장 (iOS PDFKit) |
+| HWP·HWPX | 모든 도구에서 한글 문서를 바로 선택 가능. 기기 안에서 PDF로 변환 ([rhwp](https://github.com/edwardkim/rhwp), MIT). 기기에 없는 글꼴은 대체되어 줄바꿈이 원본과 다를 수 있고, 암호 문서는 미지원 |
+| 이어서 작업 | 만든 파일이 모두 "최근 작업"에 남고, 누르면 다른 도구로 바로 이어서 편집 |
 | 페이지 순서 변경 / 복제 / 빈 페이지 삽입 | 페이지 구성 편집 |
 | 워터마크 / 페이지 번호 / 페이지 자르기 | 문서 꾸미기 (워터마크는 **한글 지원**) |
 | 텍스트 추가 / 형광펜 / 서명 이미지 | 페이지 모양 캔버스에서 **끌어서 배치** |
@@ -47,6 +50,9 @@ npm run ios         # macOS + Xcode 필요 (또는 Expo Go / 개발 빌드)
 
 - `src/pdf/ops.ts` — UI와 무관한 순수 PDF 처리 로직 (테스트 대상)
 - `src/tools.ts` — 도구 정의, `src/screens/ToolScreen.tsx` — 공통 도구 화면
+- `modules/sketch-native` — Swift 모듈: HWP→PDF(숨은 WKWebView), PDF→이미지, 여러 파일 공유
+- `scripts/build-hwp-converter.mjs` — `npm install` 때 rhwp를 변환 페이지 하나로 묶음 (결과물은 커밋하지 않음)
+- `ci/` — iOS 시뮬레이터에서 실제 앱 코드를 돌려 보는 점검 (`.github/workflows/ios-check.yml`)
 - `src/files.ts` — 파일/이미지 선택, 저장, 공유, 미리보기
 
 ## 폰트
@@ -58,7 +64,7 @@ npm run ios         # macOS + Xcode 필요 (또는 Expo Go / 개발 빌드)
 - 배치 캔버스는 페이지 **비율만** 보여 주고 PDF 내용은 그리지 않음 (렌더러 미포함)
 - 비라틴 텍스트는 Noto Sans KR 번들 폰트 기준 — 한글·영문·숫자·기호 외 문자(한자, 이모지 등)는 글리프가 없을 수 있음
 - 앱 내 뷰어, 파일 목록 화면
-- 렌더링 엔진이 필요한 기능: 본문 텍스트 편집, OCR, PDF→Word/이미지, 문서 비교, 진짜 마스킹(redaction)
+- 렌더링 엔진이 필요한 기능: 본문 텍스트 편집, OCR, PDF→Word, 문서 비교, 진짜 마스킹(redaction)
 - 디지털 서명(인증서), 암호화 PDF 해제
 - 실제 iOS 기기/시뮬레이터 검증은 아직 하지 못했습니다 (이 환경은 Linux)
 

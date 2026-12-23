@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import type { File } from 'expo-file-system';
-import { formatSize, pickImages, pickPdfs, previewFile, shareFile, type PickedPdf } from '../files';
-import { persistOutput } from '../recent';
+import { formatSize, pickImages, pickPdfs, previewAll, shareAll, type PickedPdf } from '../files';
+import { pdfToImages } from '../native';
+import { persistOutput, type RecentItem } from '../recent';
 import { ensureCjkFont } from '../font';
 import { getPageSizes, isLatin, signatureAspect, type ImageInput, type Stroke } from '../pdf/ops';
 import type { Tool } from '../tools';
@@ -11,13 +11,16 @@ import SignaturePad from '../components/SignaturePad';
 import { Button } from '../components/ui';
 import { colors, radius, shadow } from '../theme';
 
-export default function ToolScreen({ tool, onBack, onSaved }: { tool: Tool; onBack: () => void; onSaved?: () => void }) {
-  const [files, setFiles] = useState<PickedPdf[]>([]);
+export default function ToolScreen({ tool, initial, onBack, onSaved, onContinue }: {
+  tool: Tool; initial?: PickedPdf; onBack: () => void; onSaved?: () => void; onContinue: (item: RecentItem) => void;
+}) {
+  const [files, setFiles] = useState<PickedPdf[]>(initial ? [initial] : []);
   const [images, setImages] = useState<ImageInput[]>([]);
   const [vals, setVals] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
   const [report, setReport] = useState('');
-  const [results, setResults] = useState<{ file: File; size: number; note?: string }[]>([]);
+  const [results, setResults] = useState<{ item: RecentItem; note?: string }[]>([]);
   const [sizes, setSizes] = useState<{ w: number; h: number }[]>([]);
   const [place, setPlace] = useState<Placement>(tool.place?.defaults ?? { x: 0, y: 0, w: 10, h: 10 });
   const [strokes, setStrokes] = useState<Stroke[]>([]);
@@ -47,16 +50,28 @@ export default function ToolScreen({ tool, onBack, onSaved }: { tool: Tool; onBa
     });
   }, [lockAspect, pageAspect]);
 
+  // Page sizes for the placement canvas.
+  useEffect(() => {
+    if (!tool.place || !files[0]) return;
+    let live = true;
+    getPageSizes(files[0].bytes).then((s) => { if (live) setSizes(s); })
+      .catch((e) => Alert.alert('파일을 불러오지 못했습니다', String(e instanceof Error ? e.message : e)));
+    return () => { live = false; };
+  }, [files, tool.place]);
+
   const pick = async (kind: 'pdf' | 'img') => {
     try {
       if (kind === 'img') setImages(await pickImages());
       else {
-        const picked = await pickPdfs(tool.source === 'pdfs');
-        setFiles(picked);
-        setSizes(tool.place && picked[0] ? await getPageSizes(picked[0].bytes) : []);
+        const picked = await pickPdfs(tool.source === 'pdfs', () => setReading(true));
+        if (picked.length === 0) return;
+        setSizes([]);
+        // Merging a recent file: add the new files after it.
+        setFiles((old) => (tool.source === 'pdfs' && initial && old.length === 1 && old[0] === initial ? [initial, ...picked] : picked));
       }
       setResults([]);
     } catch (e) { Alert.alert('파일을 불러오지 못했습니다', String(e instanceof Error ? e.message : e)); }
+    finally { setReading(false); }
   };
 
   const run = async () => {
@@ -65,8 +80,10 @@ export default function ToolScreen({ tool, onBack, onSaved }: { tool: Tool; onBa
       if (tool.cjk && vals.some((v) => v && !isLatin(v))) await ensureCjkFont();
       if (tool.report) { setReport(await tool.report(files)); setResults([]); return; }
       setReport('');
-      const outs = await tool.run(files, inputs.map((_, i) => val(i)), { images, place, strokes });
-      setResults(await Promise.all(outs.map(async (o) => ({ file: await persistOutput(o.name, o.bytes), size: o.bytes.length, note: o.note }))));
+      const outs = await tool.run(files, inputs.map((_, i) => val(i)), { images, place, strokes, toImages: pdfToImages });
+      if (Array.isArray(outs)) {
+        setResults(await Promise.all(outs.map(async (o) => ({ item: await persistOutput(o.name, [o]), note: o.note }))));
+      } else setResults([{ item: await persistOutput(outs.name, outs.images) }]);
       onSaved?.();
     } catch (e) {
       Alert.alert('처리 실패', e instanceof Error ? e.message : '알 수 없는 오류 (암호화된 PDF는 지원하지 않습니다)');
@@ -83,12 +100,13 @@ export default function ToolScreen({ tool, onBack, onSaved }: { tool: Tool; onBa
       <Text style={s.desc}>{tool.desc}</Text>
 
       {hasPdf && (
-        <Button big variant="secondary" label={tool.source === 'pdfs' ? '📄  PDF 여러 개 선택' : '📄  PDF 선택'} onPress={() => pick('pdf')} />
+        <Button big variant="secondary" label={tool.source === 'pdfs' ? '📄  PDF·한글 파일 여러 개 선택' : tool.id === 'hwp' ? '📘  한글 파일 선택' : '📄  PDF·한글 파일 선택'} onPress={() => pick('pdf')} />
       )}
       {hasImg && (
         <Button big variant="secondary" label={tool.source === 'pdf+image' ? '🖼  서명 이미지 선택' : '🖼  이미지 선택'} onPress={() => pick('img')} />
       )}
-      {files.map((f) => <Text key={f.name} style={s.item}>📄 {f.name} · {formatSize(f.bytes.length)}</Text>)}
+      {reading && <View style={s.reading}><ActivityIndicator color={colors.accent} /><Text style={s.sub}>파일을 불러오는 중이에요…</Text></View>}
+      {files.map((f, i) => <Text key={`${i}-${f.name}`} style={s.item}>📄 {f.name} · {formatSize(f.bytes.length)}</Text>)}
       {images.length > 0 && <Text style={s.item}>🖼️ 이미지 {images.length}장 선택됨</Text>}
 
       {tool.pad && (<View><Text style={s.label}>서명</Text><SignaturePad onChange={setStrokes} onGesture={setDragging} /></View>)}
@@ -109,21 +127,22 @@ export default function ToolScreen({ tool, onBack, onSaved }: { tool: Tool; onBa
 
       {busy
         ? <View style={s.busy}><ActivityIndicator color="#fff" /></View>
-        : <Button big label={tool.report ? '검사하기' : '실행하기'} disabled={!ready} onPress={run} style={{ marginTop: 8 }} />}
+        : <Button big label={tool.report ? '검사하기' : '실행하기'} disabled={!ready || reading} onPress={run} style={{ marginTop: 8 }} />}
 
       {!!report && <View style={s.result}><Text style={s.resName}>{report}</Text></View>}
 
-      {results.map((r) => (
-        <View key={r.file.uri} style={s.result}>
-          <Text style={s.resName}>✅ {r.file.name} · {formatSize(r.size)}</Text>
-          {!!r.note && <Text style={s.sub}>{r.note}</Text>}
+      {results.map(({ item, note }) => (
+        <View key={item.id} style={s.result}>
+          <Text style={s.resName}>✅ {item.name} · {formatSize(item.size)}</Text>
+          {!!note && <Text style={s.sub}>{note}</Text>}
           {tool.id === 'compress' && inSize > 0 && (
-            <Text style={s.sub}>{formatSize(inSize)} → {formatSize(r.size)} ({Math.round((1 - r.size / inSize) * 100)}% 감소)</Text>
+            <Text style={s.sub}>{formatSize(inSize)} → {formatSize(item.size)} ({Math.round((1 - item.size / inSize) * 100)}% 감소)</Text>
           )}
           <View style={s.row}>
-            <Button small variant="secondary" label="미리보기" onPress={() => previewFile(r.file).catch(() => {})} />
-            <Button small label="저장 / 공유" onPress={() => shareFile(r.file)} />
+            <Button small variant="secondary" label="미리보기" onPress={() => previewAll(item.files).catch(() => {})} />
+            <Button small label="저장 / 공유" onPress={() => shareAll(item.files).catch(() => {})} />
           </View>
+          {tool.id !== 'toimages' && <Button small variant="ghost" label="이 파일로 이어서 작업 ›" onPress={() => onContinue(item)} />}
         </View>
       ))}
     </ScrollView>
@@ -138,6 +157,7 @@ const s = StyleSheet.create({
   item: { color: colors.text, fontSize: 14 },
   label: { color: colors.sub, marginBottom: 6, marginTop: 4, fontSize: 14, fontWeight: '700' },
   input: { borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md, padding: 14, fontSize: 16, color: colors.text, backgroundColor: colors.surface },
+  reading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   busy: { marginTop: 8, minHeight: 58, borderRadius: radius.md + 2, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   result: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 16, gap: 10, borderWidth: 1, borderColor: colors.border, ...shadow },
   resName: { color: colors.text, fontWeight: '700', lineHeight: 22 },

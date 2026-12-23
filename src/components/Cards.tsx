@@ -1,9 +1,7 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { File } from 'expo-file-system';
-import { File as FsFile } from 'expo-file-system';
-import { formatSize, previewFile, shareFile } from '../files';
-import { formatWhen, type RecentItem } from '../recent';
+import { ActionSheetIOS, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { formatSize, previewAll, shareAll } from '../files';
+import { formatWhen, isImageSet, removeRecent, type RecentItem } from '../recent';
 import type { Tool } from '../tools';
 import { colors, radius, shadow } from '../theme';
 
@@ -18,16 +16,32 @@ export function ToolCard({ tool, onOpen }: { tool: Tool; onOpen: (t: Tool) => vo
   );
 }
 
-export function RecentRow({ item }: { item: RecentItem }) {
-  const f: File = new FsFile(item.uri);
+export interface RecentActions { onContinue: (i: RecentItem) => void; onChanged: () => void }
+
+/** Tapping a file goes on working with it; the menu has the rest. */
+export function RecentRow({ item, onContinue, onChanged }: { item: RecentItem } & RecentActions) {
+  const image = isImageSet(item);
+  const open = () => { if (image) previewAll(item.files).catch(() => {}); else onContinue(item); };
+  const remove = () => Alert.alert('파일을 삭제할까요?', `"${item.name}"을(를) 이 앱에서 지웁니다. 되돌릴 수 없어요.`, [
+    { text: '취소', style: 'cancel' },
+    { text: '삭제', style: 'destructive', onPress: () => removeRecent(item).catch(() => {}).then(onChanged) },
+  ]);
+  const menu = () => ActionSheetIOS.showActionSheetWithOptions(
+    { title: item.name, options: ['미리보기', '저장 / 공유', '삭제', '취소'], destructiveButtonIndex: 2, cancelButtonIndex: 3 },
+    (i) => {
+      if (i === 0) previewAll(item.files).catch(() => {});
+      if (i === 1) shareAll(item.files).catch(() => {});
+      if (i === 2) remove();
+    },
+  );
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={item.name} onPress={() => previewFile(f).catch(() => {})} style={s.row}>
-      <View style={s.thumb}><Text style={s.thumbText}>PDF</Text></View>
+    <Pressable accessibilityRole="button" accessibilityLabel={item.name} onPress={open} style={s.row}>
+      <View style={s.thumb}><Text style={s.thumbText}>{image ? 'JPG' : 'PDF'}</Text></View>
       <View style={{ flex: 1 }}>
         <Text style={s.rowName} numberOfLines={1}>{item.name}</Text>
-        <Text style={s.rowMeta}>PDF · {formatWhen(item.at)} · {formatSize(item.size)}</Text>
+        <Text style={s.rowMeta}>{formatWhen(item.at)} · {formatSize(item.size)}</Text>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="공유" hitSlop={10} onPress={() => shareFile(f)}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${item.name} 메뉴`} hitSlop={10} onPress={menu}>
         <Text style={s.more}>⋯</Text>
       </Pressable>
     </Pressable>

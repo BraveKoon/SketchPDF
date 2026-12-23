@@ -3,13 +3,13 @@ import { parseIndex, serialQueue } from './recentIndex';
 
 describe('parseIndex', () => {
   it('keeps relative paths', () => {
-    const item = { name: 'a.pdf', path: '17-0/a.pdf', size: 3, at: 17 };
+    const item = { name: 'a.pdf', paths: ['17-0/a.pdf'], size: 3, at: 17 };
     expect(parseIndex(JSON.stringify([item]))).toEqual([item]);
   });
   it('converts old absolute URIs, whatever container they point at', () => {
     const uri = `file:///var/mobile/OLD-ID/Documents/outputs/17_${encodeURIComponent('역사 1.pdf')}`;
     expect(parseIndex(JSON.stringify([{ name: '역사 1.pdf', uri, size: 3, at: 17 }])))
-      .toEqual([{ name: '역사 1.pdf', path: '17_역사 1.pdf', size: 3, at: 17 }]);
+      .toEqual([{ name: '역사 1.pdf', paths: ['17_역사 1.pdf'], size: 3, at: 17 }]);
   });
   it('ignores damaged data', () => {
     expect(parseIndex('{oops')).toEqual([]);

@@ -1,6 +1,7 @@
 node_modules
 .expo
 dist
-ios
-android
+/ios
+/android
 *.log
+modules/sketch-native/ios/Resources

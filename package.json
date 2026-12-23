@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build:ios": "eas build --platform ios --profile production",
-    "submit:ios": "eas submit --platform ios --profile production --latest"
+    "submit:ios": "eas submit --platform ios --profile production --latest",
+    "postinstall": "node scripts/build-hwp-converter.mjs"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",
@@ -29,6 +30,7 @@
     "react-native-svg": "15.16.0"
   },
   "devDependencies": {
+    "@rhwp/core": "0.9.3",
     "@types/react": "^19.3.3",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

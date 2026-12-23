@@ -1,0 +1,85 @@
+# Builds the app for the iOS simulator and runs ci/selftest.tsx in it: HWP → PDF, PDF → images,
+# the recent list and a few screens. No signing, no secrets.
+name: iOS check
+
+on:
+  pull_request:
+    paths: ['modules/**', 'scripts/**', 'ci/**', 'App.tsx', 'src/**', 'app.json', 'package.json', '.github/workflows/ios-check.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-26' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node ci/make-samples.mjs samples
+      - name: Use the self-test as the entry point
+        run: echo "import './ci/selftest';" > index.js
+      - run: npx expo prebuild --platform ios --no-install
+      - run: pod install
+        working-directory: ios
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build -workspace ios/SketchPDF.xcworkspace -scheme SketchPDF -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E "error:|fatal" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
+          grep -E "modules/sketch-native.*warning:" build.log | sort -u | head -20 || true
+      - name: Run
+        run: |
+          APP=com.notdobe.pdf
+          DEV=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl boot "$DEV" && xcrun simctl bootstatus "$DEV"
+          xcrun simctl install "$DEV" build/Build/Products/Release-iphonesimulator/SketchPDF.app
+          DOCS="$(xcrun simctl get_app_container "$DEV" $APP data)/Documents"
+          mkdir -p "$DOCS" out && cp samples/* "$DOCS/"
+          xcrun simctl launch "$DEV" $APP
+          for i in $(seq 90); do [ -f "$DOCS/result.json" ] && break; sleep 2; done
+          cat "$DOCS/result.json"; echo
+          for n in 1 2 3 4; do
+            for i in $(seq 20); do [ -f "$DOCS/screen-$n" ] && break; sleep 1; done
+            xcrun simctl io "$DEV" screenshot --type=jpeg "out/screen-$n.jpg" || true
+          done
+          cp "$DOCS/result.json" out/ || true
+          find "$DOCS/outputs" -type f -exec cp {} out/ \; || true
+          cp -r ~/Library/Logs/DiagnosticReports out/ 2>/dev/null || true
+      - name: Check the results
+        run: |
+          python3 -m venv venv && venv/bin/pip -q install pypdf
+          venv/bin/python - <<'PY'
+          import json
+          from pypdf import PdfReader
+          r = json.load(open('out/result.json'))
+          assert r['ok'], r
+          assert len(r['images']) == 2 and all(i['bytes'] > 20000 for i in r['images']), r['images']
+          assert '암호' in r['lockedError'] and '한글 문서' in r['badHwpError'], r
+          assert r['deleted'] and len(r['recent']) == 3, r
+          for name in ('sample.hwp', 'sample.hwpx'):
+              pdf = PdfReader(f'out/{name}.pdf')
+              text = ''.join(p.extract_text() for p in pdf.pages).replace(' ', '')
+              box = pdf.pages[0].mediabox
+              print(name, len(pdf.pages), 'pages', box, 'text:', text[:60])
+              assert len(pdf.pages) == 2 and abs(box.width - 595) < 2 and abs(box.height - 842) < 2
+              assert '한글문서변환시험' in text
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-results
+          path: out
+          retention-days: 7

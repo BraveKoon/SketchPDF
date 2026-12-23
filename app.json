@@ -14,7 +14,8 @@
       "bundleIdentifier": "com.notdobe.pdf",
       "buildNumber": "1",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryAddUsageDescription": "PDF에서 만든 이미지를 사진 앱에 저장하기 위해 필요합니다."
       }
     },
     "plugins": [

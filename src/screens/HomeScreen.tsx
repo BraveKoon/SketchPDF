@@ -1,21 +1,21 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Empty, RecentRow } from '../components/Cards';
+import { Empty, RecentRow, type RecentActions } from '../components/Cards';
 import { TAB_BAR_SPACE } from '../components/TabBar';
 import { LogoMark } from '../components/ui';
 import type { RecentItem } from '../recent';
 import { TOOLS, type Tool } from '../tools';
 import { colors, radius, shadow } from '../theme';
 
-const QUICK = ['merge', 'compress', 'signdraw', 'encrypt', 'split', 'images'];
+const QUICK = ['merge', 'hwp', 'toimages', 'images', 'compress', 'signdraw', 'encrypt', 'split'];
 const PROMOS = [
   { title: '모든 기능이 무료예요', body: 'PDF를 병합·분할·압축·암호화하고 서명까지, 결제 없이 쓰세요.' },
   { title: '내 기기 안에서만 처리', body: '파일이 서버로 올라가지 않아요. 로그인도 광고도 없어요.' },
 ];
 const byId = new Map(TOOLS.map((t) => [t.id, t]));
 
-export function HomeScreen({ recent, onOpen }: { recent: RecentItem[]; onOpen: (t: Tool) => void }) {
+export function HomeScreen({ recent, onOpen, ...actions }: { recent: RecentItem[]; onOpen: (t: Tool) => void } & RecentActions) {
   return (
     <SafeAreaView style={s.root} edges={['top']}>
       <ScrollView contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + 40 }}>
@@ -42,17 +42,17 @@ export function HomeScreen({ recent, onOpen }: { recent: RecentItem[]; onOpen: (
             return (
               <Pressable key={id} accessibilityRole="button" accessibilityLabel={t.title} onPress={() => onOpen(t)} style={s.q}>
                 <View style={s.qIcon}><Text style={{ fontSize: 28 }}>{t.icon}</Text></View>
-                <Text style={s.qLabel} numberOfLines={1}>{t.title.replace('PDF ', '')}</Text>
+                <Text style={s.qLabel} numberOfLines={1}>{t.title.replace(/^PDF (?!→)/, '')}</Text>
               </Pressable>
             );
           })}
         </ScrollView>
 
-        <View style={s.tabs}><Text style={s.tabOn}>최근</Text></View>
+        <View style={s.tabs}><Text style={s.tabOn}>최근 작업</Text></View>
         <View style={{ paddingHorizontal: 20 }}>
           {recent.length === 0
             ? <Empty text={'아직 만든 파일이 없어요.\n위에서 도구를 골라 시작해 보세요.'} />
-            : recent.slice(0, 8).map((r) => <RecentRow key={r.uri} item={r} />)}
+            : recent.map((r) => <RecentRow key={r.id} item={r} {...actions} />)}
         </View>
       </ScrollView>
     </SafeAreaView>

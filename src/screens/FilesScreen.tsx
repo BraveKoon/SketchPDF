@@ -1,18 +1,26 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Empty, RecentRow } from '../components/Cards';
+import { Empty, RecentRow, type RecentActions } from '../components/Cards';
 import { TAB_BAR_SPACE } from '../components/TabBar';
-import { pickPdfUri, previewFile } from '../files';
-import type { RecentItem } from '../recent';
+import { pickPdfs } from '../files';
+import { persistOutput, type RecentItem } from '../recent';
 import { colors } from '../theme';
 
-export function FilesScreen({ recent, onPhotos, onRecent }: { recent: RecentItem[]; onPhotos: () => void; onRecent: () => void }) {
+export function FilesScreen({ recent, onPhotos, onRecent, ...actions }: {
+  recent: RecentItem[]; onPhotos: () => void; onRecent: () => void;
+} & RecentActions) {
+  const [reading, setReading] = useState(false);
   const rows: { icon: string; label: string; onPress: () => void }[] = [
     { icon: '🕘', label: '최근 파일', onPress: onRecent },
-    { icon: '📁', label: 'iPhone 파일', onPress: async () => {
-      try { const f = await pickPdfUri(); if (f) await previewFile(f); }
+    { icon: '📁', label: reading ? '불러오는 중…' : 'iPhone 파일 (PDF·HWP·HWPX)', onPress: async () => {
+      if (reading) return;
+      try {
+        const [f] = await pickPdfs(false, () => setReading(true));
+        if (f) { const item = await persistOutput(f.name, [f]); actions.onChanged(); actions.onContinue(item); }
+      }
       catch (e) { Alert.alert('파일을 열지 못했습니다', String(e instanceof Error ? e.message : e)); }
+      finally { setReading(false); }
     } },
     { icon: '🖼️', label: '사진 → PDF', onPress: onPhotos },
   ];
@@ -22,7 +30,7 @@ export function FilesScreen({ recent, onPhotos, onRecent }: { recent: RecentItem
         <Text style={s.h1}>파일 위치</Text>
         <View style={s.list}>
           {rows.map((r) => (
-            <Pressable key={r.label} accessibilityRole="button" accessibilityLabel={r.label} onPress={r.onPress} style={s.row}>
+            <Pressable key={r.icon} accessibilityRole="button" accessibilityLabel={r.label} onPress={r.onPress} style={s.row}>
               <Text style={s.icon}>{r.icon}</Text>
               <Text style={s.label}>{r.label}</Text>
               <Text style={s.chev}>›</Text>
@@ -31,7 +39,7 @@ export function FilesScreen({ recent, onPhotos, onRecent }: { recent: RecentItem
         </View>
         <Text style={s.h2}>이 앱에 저장된 파일</Text>
         <View style={{ paddingHorizontal: 20 }}>
-          {recent.length === 0 ? <Empty text="아직 저장된 파일이 없어요." /> : recent.map((r) => <RecentRow key={r.uri} item={r} />)}
+          {recent.length === 0 ? <Empty text="아직 저장된 파일이 없어요." /> : recent.map((r) => <RecentRow key={r.id} item={r} {...actions} />)}
         </View>
       </ScrollView>
     </SafeAreaView>

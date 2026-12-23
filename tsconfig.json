@@ -4,6 +4,6 @@
     "jsx": "react-jsx", "strict": true, "skipLibCheck": true,
     "esModuleInterop": true, "noEmit": true, "types": ["react"]
   },
-  "include": ["App.tsx", "src"],
+  "include": ["App.tsx", "src", "ci"],
   "exclude": ["src/**/*.test.ts"]
 }

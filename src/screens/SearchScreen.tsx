@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Empty, RecentRow, ToolCard } from '../components/Cards';
+import { Empty, RecentRow, ToolCard, type RecentActions } from '../components/Cards';
 import { TAB_BAR_SPACE } from '../components/TabBar';
 import type { RecentItem } from '../recent';
 import { TOOLS, type Tool } from '../tools';
 import { colors, radius } from '../theme';
 
-export function SearchScreen({ recent, onOpen }: { recent: RecentItem[]; onOpen: (t: Tool) => void }) {
+export function SearchScreen({ recent, onOpen, ...actions }: { recent: RecentItem[]; onOpen: (t: Tool) => void } & RecentActions) {
   const [q, setQ] = useState('');
   const k = q.trim().toLowerCase();
   const tools = k ? TOOLS.filter((t) => (t.title + t.desc).toLowerCase().includes(k)) : [];
@@ -25,7 +25,7 @@ export function SearchScreen({ recent, onOpen }: { recent: RecentItem[]; onOpen:
         {tools.length > 0 && <Text style={s.h}>도구</Text>}
         <View style={s.grid}>{tools.map((t) => <ToolCard key={t.id} tool={t} onOpen={onOpen} />)}</View>
         {files.length > 0 && <Text style={s.h}>파일</Text>}
-        {files.map((r) => <RecentRow key={r.uri} item={r} />)}
+        {files.map((r) => <RecentRow key={r.id} item={r} {...actions} />)}
       </ScrollView>
     </SafeAreaView>
   );

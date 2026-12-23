@@ -2,7 +2,8 @@
  * The saved form of the recent list. Paths are stored relative to the outputs folder,
  * because iOS can move the app's container (and so every absolute path) on an update.
  */
-export interface StoredItem { name: string; path: string; size: number; at: number }
+/** `paths` holds one PDF, or all the images of one PDF → image run. */
+export interface StoredItem { name: string; paths: string[]; size: number; at: number }
 
 function decode(s: string): string {
   try { return decodeURIComponent(s); } catch { return s; }
@@ -15,9 +16,9 @@ export function parseIndex(json: string): StoredItem[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((i): StoredItem[] => {
     if (!i || typeof i.name !== 'string') return [];
-    const path = typeof i.path === 'string' ? i.path
-      : typeof i.uri === 'string' ? decode(i.uri.split('/').pop() ?? '') : '';
-    return path ? [{ name: i.name, path, size: Number(i.size) || 0, at: Number(i.at) || 0 }] : [];
+    const paths: string[] = Array.isArray(i.paths) ? i.paths.filter((p: unknown) => typeof p === 'string')
+      : typeof i.uri === 'string' ? [decode(i.uri.split('/').pop() ?? '')].filter(Boolean) : [];
+    return paths.length ? [{ name: i.name, paths, size: Number(i.size) || 0, at: Number(i.at) || 0 }] : [];
   });
 }
 

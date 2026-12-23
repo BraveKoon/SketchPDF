@@ -15,9 +15,9 @@ concurrency:
 
 jobs:
   simulator:
-    # Not the TestFlight runner: macos-26 often has no free machine, and a check must not compete with a release.
-    runs-on: ${{ vars.MAC_CHECK_RUNNER || 'macos-15' }}
-    timeout-minutes: 45
+    # Apple silicon runners often have no free machine; the Intel ones are a separate pool.
+    runs-on: ${{ vars.MAC_CHECK_RUNNER || 'macos-15-intel' }}
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
@@ -39,7 +39,7 @@ jobs:
           set -o pipefail
           xcodebuild build -workspace ios/SketchPDF.xcworkspace -scheme SketchPDF -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
-            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E "error:|fatal" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
+            ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E "error:|fatal" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
           grep -E "modules/sketch-native.*warning:" build.log | sort -u | head -20 || true
       - name: Run
         run: |
@@ -50,7 +50,7 @@ jobs:
           DOCS="$(xcrun simctl get_app_container "$DEV" $APP data)/Documents"
           mkdir -p "$DOCS" out && cp samples/* assets/icon.png "$DOCS/"
           xcrun simctl launch "$DEV" $APP
-          for i in $(seq 90); do [ -f "$DOCS/result.json" ] && break; sleep 2; done
+          for i in $(seq 150); do [ -f "$DOCS/result.json" ] && break; sleep 2; done
           cat "$DOCS/result.json"; echo
           for n in 1 2 3 4; do
             for i in $(seq 20); do [ -f "$DOCS/screen-$n" ] && break; sleep 1; done

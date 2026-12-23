@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   simulator:
-    runs-on: ${{ vars.MAC_RUNNER || 'macos-26' }}
+    # Not the TestFlight runner: macos-26 often has no free machine, and a check must not compete with a release.
+    runs-on: ${{ vars.MAC_CHECK_RUNNER || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

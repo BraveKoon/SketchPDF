@@ -32,8 +32,7 @@ final class HwpConverter: NSObject, WKNavigationDelegate {
       web.loadFileURL(html, allowingReadAccessTo: html.deletingLastPathComponent())
     }
 
-    let opened = try await web.callAsyncJavaScript(
-      "return await openHwp(data)", arguments: ["data": data.base64EncodedString()], contentWorld: .page) as? [String: Any]
+    let opened = try await run(web, "return await openHwp(data)", ["data": data.base64EncodedString()]) as? [String: Any]
     if let message = opened?["error"] as? String { throw SketchError(message) }
     guard let sizes = opened?["pages"] as? [[Double]], !sizes.isEmpty else { throw SketchError("문서에 쪽이 없습니다") }
 
@@ -41,7 +40,7 @@ final class HwpConverter: NSObject, WKNavigationDelegate {
     for (index, size) in sizes.enumerated() {
       let rect = CGRect(x: 0, y: 0, width: size[0], height: size[1])
       web.frame = CGRect(x: 0, y: 0, width: ceil(size[0]), height: ceil(size[1]))
-      _ = try await web.callAsyncJavaScript("await showPage(index); return true", arguments: ["index": index], contentWorld: .page)
+      _ = try await run(web, "await showPage(index); return true", ["index": index])
       let shot = WKPDFConfiguration()
       shot.rect = rect
       let data = try await web.pdf(configuration: shot)
@@ -59,6 +58,17 @@ final class HwpConverter: NSObject, WKNavigationDelegate {
     }
     pdf.closePDF()
     return sizes.count
+  }
+
+  /// WebKit's own error only says that "a JavaScript exception occurred"; this keeps the reason.
+  private func run(_ web: WKWebView, _ script: String, _ arguments: [String: Any]) async throws -> Any? {
+    do {
+      return try await web.callAsyncJavaScript(script, arguments: arguments, contentWorld: .page)
+    } catch {
+      let reason = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
+      let page = try? await web.evaluateJavaScript("pageErrors.join(' / ')") as? String
+      throw SketchError("한글 문서를 변환하지 못했습니다. (\(reason) \(page ?? ""))")
+    }
   }
 
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finish(nil) }

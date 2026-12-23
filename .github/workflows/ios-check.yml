@@ -77,6 +77,14 @@ jobs:
               assert len(pdf.pages) == 2 and abs(box.width - 595) < 2 and abs(box.height - 842) < 2
               assert '한글문서변환시험' in text
           PY
+      - name: Small copies of the screens in the log
+        if: always()
+        run: |
+          for f in out/screen-*.jpg out/*_1.jpg out/*_2.jpg; do
+            [ -f "$f" ] || continue
+            sips -Z 1000 -s formatOptions 45 "$f" --out small.jpg > /dev/null
+            echo "IMAGE $(basename "$f" | tr ' ' '_') $(base64 -i small.jpg | tr -d '\n')"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

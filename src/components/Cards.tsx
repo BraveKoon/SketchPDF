@@ -24,7 +24,7 @@ export function RecentRow({ item }: { item: RecentItem }) {
     <Pressable accessibilityRole="button" accessibilityLabel={item.name} onPress={() => previewFile(f).catch(() => {})} style={s.row}>
       <View style={s.thumb}><Text style={s.thumbText}>PDF</Text></View>
       <View style={{ flex: 1 }}>
-        <Text style={s.rowName} numberOfLines={1}>{item.name.replace(/^\d+_/, '')}</Text>
+        <Text style={s.rowName} numberOfLines={1}>{item.name}</Text>
         <Text style={s.rowMeta}>PDF · {formatWhen(item.at)} · {formatSize(item.size)}</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="공유" hitSlop={10} onPress={() => shareFile(f)}>

@@ -3,12 +3,12 @@ import PDFKit
 import UIKit
 
 final class SketchError: Exception, @unchecked Sendable {
-  private let message: String
-  init(_ message: String, file: String = #fileID, line: UInt = #line, function: String = #function) {
-    self.message = message
+  private let detail: String
+  init(_ detail: String, file: String = #fileID, line: UInt = #line, function: String = #function) {
+    self.detail = detail
     super.init(file: file, line: line, function: function)
   }
-  override var reason: String { message }
+  override var reason: String { detail }
 }
 
 public class SketchNativeModule: Module {

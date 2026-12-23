@@ -16,7 +16,8 @@ concurrency:
 jobs:
   simulator:
     # Apple silicon runners often have no free machine; the Intel ones are a separate pool.
-    runs-on: ${{ vars.MAC_CHECK_RUNNER || 'macos-15-intel' }}
+    # Expo SDK 58 does not compile with the Xcode 26.3 of macos-15.
+    runs-on: ${{ vars.MAC_CHECK_RUNNER || 'macos-26-intel' }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4

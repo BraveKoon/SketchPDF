@@ -18,17 +18,17 @@ async function inTempFolder<T>(job: (dir: Directory) => Promise<T>, keep = false
   try { return await job(dir); } finally { if (!keep) dir.delete(); }
 }
 
-function put(dir: Directory, name: string, bytes: Bytes): File {
+async function put(dir: Directory, name: string, bytes: Bytes): Promise<File> {
   const f = new File(dir, name);
   f.create({ overwrite: true });
-  f.write(bytes);
+  await f.write(bytes);
   return f;
 }
 
 export function hwpToPdf(bytes: Bytes, kind: 'hwp' | 'hwpx'): Promise<Bytes> {
   return inTempFolder(async (dir) => {
     const out = new File(dir, 'out.pdf');
-    await native().hwpToPdf(put(dir, `in.${kind}`, bytes).uri, out.uri);
+    await native().hwpToPdf((await put(dir, `in.${kind}`, bytes)).uri, out.uri);
     return new Uint8Array(await out.arrayBuffer());
   });
 }
@@ -36,7 +36,7 @@ export function hwpToPdf(bytes: Bytes, kind: 'hwp' | 'hwpx'): Promise<Bytes> {
 /** Renders zero-based pages; the files stay in the cache folder until they are moved. */
 export function pdfToImages(bytes: Bytes, pages: number[]): Promise<File[]> {
   return inTempFolder(async (dir) => {
-    const input = put(dir, 'in.pdf', bytes);
+    const input = await put(dir, 'in.pdf', bytes);
     const uris = await native().pdfToImages(input.uri, dir.uri, pages, 200);
     input.delete();
     return uris.map((u) => new File(u));

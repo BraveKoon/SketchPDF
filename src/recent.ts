@@ -17,10 +17,10 @@ async function readIndex(): Promise<StoredItem[]> {
   return f.exists ? parseIndex(await f.text()) : [];
 }
 
-function writeIndex(list: StoredItem[]) {
+async function writeIndex(list: StoredItem[]) {
   const f = index();
-  f.create({ overwrite: true });
-  f.write(JSON.stringify(list));
+  if (!f.exists) f.create();
+  await f.write(JSON.stringify(list));
 }
 
 export async function loadRecent(): Promise<RecentItem[]> {
@@ -45,7 +45,7 @@ export async function persistOutput(title: string, items: NewFile[]): Promise<Re
   for (const item of items) {
     const safe = item.name.replace(/[\\/:*?"<>|]/g, '_');
     const file = new File(dir, safe);
-    if ('bytes' in item) { file.create({ overwrite: true }); file.write(item.bytes); }
+    if ('bytes' in item) { file.create({ overwrite: true }); await file.write(item.bytes); }
     else { await item.file.copy(file); item.file.delete(); }
     size += file.size ?? 0;
     saved.push({ path: `${folder}/${safe}`, file });
@@ -58,7 +58,7 @@ export async function persistOutput(title: string, items: NewFile[]): Promise<Re
 /** Deletes the files of an entry and takes it off the list. */
 export async function removeRecent(item: RecentItem): Promise<void> {
   await inTurn(async () => {
-    writeIndex((await readIndex()).filter((i) => i.paths[0] !== item.id));
+    await writeIndex((await readIndex()).filter((i) => i.paths[0] !== item.id));
     for (const f of item.files) if (f.exists) f.delete();
   });
 }

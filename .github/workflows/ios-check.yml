@@ -47,7 +47,7 @@ jobs:
           xcrun simctl boot "$DEV" && xcrun simctl bootstatus "$DEV"
           xcrun simctl install "$DEV" build/Build/Products/Release-iphonesimulator/SketchPDF.app
           DOCS="$(xcrun simctl get_app_container "$DEV" $APP data)/Documents"
-          mkdir -p "$DOCS" out && cp samples/* "$DOCS/"
+          mkdir -p "$DOCS" out && cp samples/* assets/icon.png "$DOCS/"
           xcrun simctl launch "$DEV" $APP
           for i in $(seq 90); do [ -f "$DOCS/result.json" ] && break; sleep 2; done
           cat "$DOCS/result.json"; echo
